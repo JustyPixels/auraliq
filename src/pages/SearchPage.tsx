@@ -1,6 +1,15 @@
-import { Download, ExternalLink, ListPlus, Music, Play, Search, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  ListPlus,
+  Music,
+  Play,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { backendApi, formatDurationMs, isTauriRuntime } from "../api/backend";
+import { backendApi, formatBackendError, formatDurationMs, isTauriRuntime } from "../api/backend";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
@@ -39,6 +48,7 @@ function loadHistory(): string[] {
 export function SearchPage() {
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("local");
+  const [sourceHistory, setSourceHistory] = useState<SourceFilter[]>([]);
   const [genreFilter, setGenreFilter] = useState("");
   const [durationFilter, setDurationFilter] = useState<DurationFilter>("any");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -92,7 +102,7 @@ export function SearchPage() {
         })
         .catch((err: unknown) => {
           if (!cancelled) {
-            setSearchError(err instanceof Error ? err.message : String(err));
+            setSearchError(formatBackendError(err));
           }
         });
     } else {
@@ -110,7 +120,7 @@ export function SearchPage() {
           if (!cancelled) {
             setOnlineResults([]);
             setSearching(false);
-            setSearchError(err instanceof Error ? err.message : String(err));
+            setSearchError(formatBackendError(err));
           }
         });
     }
@@ -143,11 +153,53 @@ export function SearchPage() {
     }
   };
 
+  const selectSource = (next: SourceFilter) => {
+    if (next === sourceFilter) {
+      return;
+    }
+    setSourceHistory((prev) => [...prev, sourceFilter]);
+    setSearchError(null);
+    setSourceFilter(next);
+  };
+
+  const handleBack = () => {
+    const previous = sourceHistory[sourceHistory.length - 1] ?? "local";
+    setSourceHistory((prev) => prev.slice(0, -1));
+    setSearchError(null);
+    setSourceFilter(previous);
+  };
+
+  const activeSourceLabel =
+    SOURCE_FILTERS.find((f) => f.id === sourceFilter)?.label ?? sourceFilter;
+  const previousSource = sourceHistory[sourceHistory.length - 1] ?? "local";
+  const previousSourceLabel =
+    SOURCE_FILTERS.find((f) => f.id === previousSource)?.label ?? "Local Library";
+  const canGoBack = sourceFilter !== "local" || sourceHistory.length > 0;
+
   const resultCount = sourceFilter === "local" ? localResults.length : onlineResults.length;
 
   return (
     <>
-      <Panel title="Unified Search" ledActive>
+      <Panel
+        title="Unified Search"
+        ledActive
+        badge={
+          sourceFilter !== "local" ? <Badge tone="accent">{activeSourceLabel}</Badge> : undefined
+        }
+        headerActions={
+          canGoBack ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label="Back to previous source"
+              onClick={handleBack}
+            >
+              <ArrowLeft size={14} />
+              Back
+            </Button>
+          ) : undefined
+        }
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -181,7 +233,7 @@ export function SearchPage() {
                 variant="secondary"
                 active={sourceFilter === filter.id}
                 aria-pressed={sourceFilter === filter.id}
-                onClick={() => setSourceFilter(filter.id)}
+                onClick={() => selectSource(filter.id)}
               >
                 {filter.label}
               </Button>
@@ -253,6 +305,14 @@ export function SearchPage() {
       <Panel
         title="Results"
         badge={<Badge>{searching ? "Searching..." : `${resultCount} results`}</Badge>}
+        headerActions={
+          sourceFilter !== "local" ? (
+            <Button size="sm" variant="ghost" onClick={handleBack}>
+              <ArrowLeft size={14} />
+              Back to {previousSourceLabel}
+            </Button>
+          ) : undefined
+        }
       >
         {downloadNotice && (
           <p role="status" style={{ color: "var(--aq-accent)", marginTop: 0 }}>

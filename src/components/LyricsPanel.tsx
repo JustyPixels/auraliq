@@ -1,6 +1,6 @@
 import { Music2, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { backendApi, formatDurationMs, isTauriRuntime } from "../api/backend";
+import { backendApi, formatBackendError, formatDurationMs, isTauriRuntime } from "../api/backend";
 import { usePlayerStore } from "../stores/usePlayerStore";
 import type { LyricsResult } from "../types/music";
 import { Badge } from "./Badge";
@@ -42,7 +42,7 @@ export function LyricsPanel() {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : String(err));
+          setError(formatBackendError(err));
           setLoading(false);
         }
       });

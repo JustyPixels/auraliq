@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { formatBackendError } from "../api/backend";
 import type { AppInfo } from "../types/system";
 
 export type RuntimeStatus = "loading" | "tauri" | "browser-preview" | "error";
@@ -37,7 +38,7 @@ export function useAppInfo(): UseAppInfoResult {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : String(err));
+          setError(formatBackendError(err));
           setStatus("error");
         }
       });

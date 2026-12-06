@@ -1,5 +1,6 @@
 import { Download, RotateCcw, Upload } from "lucide-react";
 import { useRef, useState } from "react";
+import { formatBackendError } from "../api/backend";
 import { useLayoutStore } from "../stores/useLayoutStore";
 import { usePlayerStore } from "../stores/usePlayerStore";
 import { useThemeStore } from "../stores/useThemeStore";
@@ -102,7 +103,7 @@ export function ThemeEditor() {
       setImportMessage(`Imported theme "${getThemeById(bundle.themeId).name}".`);
     } catch (err) {
       setImportMessage(null);
-      setImportError(err instanceof Error ? err.message : String(err));
+      setImportError(formatBackendError(err));
     }
   };
 

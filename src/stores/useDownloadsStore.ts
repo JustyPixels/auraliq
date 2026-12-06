@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { backendApi, isTauriRuntime } from "../api/backend";
+import { backendApi, formatBackendError, isTauriRuntime } from "../api/backend";
 import type {
   CacheEntryRecord,
   CacheSettings,
@@ -57,7 +57,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       ]);
       set({ downloads, downloadSettings, cacheStats, cacheEntries, loading: false });
     } catch (err) {
-      set({ loading: false, error: err instanceof Error ? err.message : String(err) });
+      set({ loading: false, error: formatBackendError(err) });
     }
   },
 
@@ -69,7 +69,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       const downloads = await backendApi.listDownloads();
       set({ downloads, error: null });
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      set({ error: formatBackendError(err) });
     }
   },
 
@@ -83,7 +83,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       await get().refreshDownloads();
       return created;
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      set({ error: formatBackendError(err) });
       return null;
     }
   },
@@ -134,7 +134,7 @@ export const useDownloadsStore = create<DownloadsState>((set, get) => ({
       ]);
       set({ cacheStats, cacheEntries, error: null });
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      set({ error: formatBackendError(err) });
     }
   },
 

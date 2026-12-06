@@ -1,6 +1,6 @@
 import { Compass, ListPlus, Music, Play, Radio, RefreshCw, Shuffle } from "lucide-react";
 import { useEffect, useState } from "react";
-import { backendApi, formatDurationMs, isTauriRuntime } from "../api/backend";
+import { backendApi, formatBackendError, formatDurationMs, isTauriRuntime } from "../api/backend";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
@@ -31,7 +31,7 @@ export function DiscoverPage() {
       const res = await backendApi.searchProvider(source, "", 10);
       setOnlineFeed(res.tracks);
     } catch (err) {
-      setOnlineError(err instanceof Error ? err.message : String(err));
+      setOnlineError(formatBackendError(err));
     } finally {
       setLoadingOnline(false);
     }

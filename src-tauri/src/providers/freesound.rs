@@ -22,7 +22,7 @@ struct FreesoundItem {
     name: String,
     username: Option<String>,
     duration: Option<f64>,
-    previews: Option<HashMap<String, String>>,
+    previews: Option<HashMap<String, serde_json::Value>>,
     license: Option<String>,
     url: Option<String>,
 }
@@ -38,7 +38,8 @@ pub fn parse_freesound_tracks(raw_json: &str) -> Result<Vec<OnlineTrack>, AppErr
             let stream_url = item.previews.and_then(|map| {
                 map.get("preview-hq-mp3")
                     .or_else(|| map.get("preview-lq-mp3"))
-                    .cloned()
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string)
             });
 
             OnlineTrack {
@@ -123,7 +124,7 @@ impl MusicProvider for FreesoundProvider {
         })?;
 
         let client = reqwest::Client::builder()
-            .user_agent("Auraliq/0.5.0 (https://github.com/JustyPixels/auraliq)")
+            .user_agent("Auraliq/1.0.0 (https://github.com/JustyPixels/auraliq)")
             .timeout(Duration::from_secs(15))
             .build()
             .map_err(|e| AppError::Provider(e.to_string()))?;

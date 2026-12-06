@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { backendApi, isTauriRuntime } from "../api/backend";
+import { backendApi, formatBackendError, isTauriRuntime } from "../api/backend";
 import type { ProviderInfo } from "../types/providers";
 
 export const DEFAULT_PROVIDERS: readonly ProviderInfo[] = [
@@ -262,7 +262,7 @@ export const useProvidersStore = create<ProvidersStore>((set, get) => ({
       const providers = await backendApi.listProviders();
       set({ providers, loading: false });
     } catch (err) {
-      set({ loading: false, error: err instanceof Error ? err.message : String(err) });
+      set({ loading: false, error: formatBackendError(err) });
     }
   },
 
@@ -277,7 +277,7 @@ export const useProvidersStore = create<ProvidersStore>((set, get) => ({
       await backendApi.setProviderEnabled(providerId, enabled);
       await get().refreshProviders();
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      set({ error: formatBackendError(err) });
     }
   },
 
@@ -289,7 +289,7 @@ export const useProvidersStore = create<ProvidersStore>((set, get) => ({
       await backendApi.saveProviderCredential(providerId, field, value);
       await get().refreshProviders();
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      set({ error: formatBackendError(err) });
     }
   },
 
@@ -301,7 +301,7 @@ export const useProvidersStore = create<ProvidersStore>((set, get) => ({
       await backendApi.clearProviderCredential(providerId, field);
       await get().refreshProviders();
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : String(err) });
+      set({ error: formatBackendError(err) });
     }
   },
 

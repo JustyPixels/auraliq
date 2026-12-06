@@ -5,6 +5,14 @@ All notable changes to **Auraliq** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Audius API JSON Parsing (`src-tauri/src/providers/audius.rs`)**: Updated `artwork` deserialization from `HashMap<String, String>` to `HashMap<String, serde_json::Value>` so the live Audius API's `"mirrors": [...]` array no longer breaks Discover/Search, and added support for direct signed `stream.url` values (plus defensive `serde_json::Value` handling for Freesound `previews`).
+- **Readable Backend Error Messages (`src/api/backend.ts`)**: Added `formatBackendError` across all Tauri IPC error handlers so serialized `{ code, message }` `AppError` objects (e.g., missing Jamendo/Freesound BYOK API key prompts) render cleanly instead of `[object Object]`.
+- **Search Platform Back Navigation (`src/pages/SearchPage.tsx`)**: Added a `Back` button (and source navigation history) in the Search header and Results panel to return from any selected online platform to the previous source or Local Library.
+
 ## [1.0.0] - 2026-11-27
 
 ### Added

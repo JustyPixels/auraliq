@@ -35,6 +35,39 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+const ERROR_PREFIX_RE =
+  /^(provider error|database error|audio engine error|io error|invalid input|not found|security error):\s*/i;
+
+function cleanErrorMessage(message: string): string {
+  const trimmed = message.trim();
+  const stripped = trimmed.replace(ERROR_PREFIX_RE, "");
+  return stripped || trimmed;
+}
+
+export function formatBackendError(err: unknown): string {
+  if (err instanceof Error) {
+    return cleanErrorMessage(err.message);
+  }
+  if (typeof err === "string") {
+    return cleanErrorMessage(err);
+  }
+  if (err && typeof err === "object" && "message" in err) {
+    const msg = (err as { message?: unknown }).message;
+    if (typeof msg === "string" && msg.trim().length > 0) {
+      return cleanErrorMessage(msg);
+    }
+  }
+  try {
+    const json = JSON.stringify(err);
+    if (json && json !== "{}") {
+      return json;
+    }
+  } catch {
+    // Fallback to String(err) below
+  }
+  return String(err);
+}
+
 export function resolveArtworkUrl(artworkPath: string | null): string | null {
   if (!artworkPath) {
     return null;

@@ -29,5 +29,15 @@ describe("SearchPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Internet Archive" }));
     expect(screen.getByText("Desktop Runtime Required for Online Search")).toBeInTheDocument();
+
+    const backBtn = screen.getByRole("button", { name: "Back to previous source" });
+    expect(backBtn).toBeInTheDocument();
+    fireEvent.click(backBtn);
+
+    expect(screen.getByRole("button", { name: "Local Library" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByLabelText("Filter by genre")).toBeInTheDocument();
   });
 });

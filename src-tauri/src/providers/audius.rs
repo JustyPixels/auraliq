@@ -16,6 +16,11 @@ struct AudiusSearchResp {
 }
 
 #[derive(Debug, Deserialize)]
+struct AudiusStream {
+    url: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct AudiusTrackItem {
     id: String,
     title: String,
@@ -23,7 +28,8 @@ struct AudiusTrackItem {
     genre: Option<String>,
     permalink: Option<String>,
     user: Option<AudiusUser>,
-    artwork: Option<HashMap<String, String>>,
+    artwork: Option<HashMap<String, serde_json::Value>>,
+    stream: Option<AudiusStream>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -43,16 +49,25 @@ pub fn parse_audius_tracks(raw_json: &str) -> Result<Vec<OnlineTrack>, AppError>
                 .user
                 .and_then(|u| u.name)
                 .unwrap_or_else(|| "Audius Artist".to_string());
-            let artwork_url = item
-                .artwork
-                .and_then(|map| map.get("480x480").or_else(|| map.get("150x150")).cloned());
+            let artwork_url = item.artwork.and_then(|map| {
+                map.get("480x480")
+                    .or_else(|| map.get("150x150"))
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string)
+            });
             let external_url = item
                 .permalink
                 .map(|p| format!("https://audius.co/{}", p.trim_start_matches('/')));
-            let stream_url = Some(format!(
-                "https://api.audius.co/v1/tracks/{}/stream?app_name=Auraliq",
-                item.id
-            ));
+            let stream_url = item
+                .stream
+                .and_then(|s| s.url)
+                .filter(|u| !u.trim().is_empty())
+                .or_else(|| {
+                    Some(format!(
+                        "https://api.audius.co/v1/tracks/{}/stream?app_name=Auraliq",
+                        item.id
+                    ))
+                });
 
             OnlineTrack {
                 provider_id: "audius".to_string(),
@@ -123,7 +138,7 @@ impl MusicProvider for AudiusProvider {
 
     async fn search(&self, query: &str, limit: usize) -> Result<Vec<OnlineTrack>, AppError> {
         let client = reqwest::Client::builder()
-            .user_agent("Auraliq/0.5.0 (https://github.com/JustyPixels/auraliq)")
+            .user_agent("Auraliq/1.0.0 (https://github.com/JustyPixels/auraliq)")
             .timeout(Duration::from_secs(15))
             .build()
             .map_err(|e| AppError::Provider(e.to_string()))?;
@@ -196,5 +211,37 @@ mod tests {
             .as_deref()
             .unwrap()
             .contains("/v1/tracks/D3gXE/stream"));
+    }
+
+    #[test]
+    fn parses_audius_artwork_with_mirrors_array_and_stream_url() {
+        let fixture = r#"{
+            "data": [{
+                "id": "Z9kLP",
+                "title": "Mirror Wave",
+                "duration": 180,
+                "genre": "Synthwave",
+                "permalink": "/artist/mirror-wave",
+                "user": { "name": "Mirror Artist" },
+                "artwork": {
+                    "150x150": "https://cdn.audius.co/150.jpg",
+                    "480x480": "https://cdn.audius.co/480.jpg",
+                    "mirrors": ["https://mirror1.audius.co", "https://mirror2.audius.co"]
+                },
+                "stream": {
+                    "url": "https://stream.audius.co/signed-stream"
+                }
+            }]
+        }"#;
+        let tracks = parse_audius_tracks(fixture).unwrap();
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(
+            tracks[0].artwork_url.as_deref(),
+            Some("https://cdn.audius.co/480.jpg")
+        );
+        assert_eq!(
+            tracks[0].stream_url.as_deref(),
+            Some("https://stream.audius.co/signed-stream")
+        );
     }
 }

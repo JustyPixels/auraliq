@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { backendApi, isTauriRuntime } from "../api/backend";
+import { backendApi, formatBackendError, isTauriRuntime } from "../api/backend";
 import type {
   AudioDeviceInfo,
   AudioEnhancementsConfig,
@@ -357,7 +357,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
         await backendApi.playTrack(target.id, 0);
         preloadNextLocalTrack(tracks, idx, get().audioEnhancements);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = formatBackendError(err);
         set({
           status: "error",
           error: msg,
@@ -392,7 +392,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       try {
         await backendApi.resolveAndPlayOnlineTrack(target.onlineMeta);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = formatBackendError(err);
         set({
           status: "error",
           error: msg,
@@ -428,7 +428,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
           preloadNextLocalTrack(queue, index, get().audioEnhancements);
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = formatBackendError(err);
         set({
           status: "error",
           error: msg,
@@ -574,7 +574,7 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
           await backendApi.playTrack(currentTrack.id, positionMs);
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = formatBackendError(err);
         set({
           status: "error",
           error: msg,

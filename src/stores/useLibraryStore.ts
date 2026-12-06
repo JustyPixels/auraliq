@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import {
   backendApi,
+  formatBackendError,
   isTauriRuntime,
   pickExportPlaylistFile,
   pickMusicFolder,
@@ -70,7 +71,7 @@ export interface LibraryStore {
 }
 
 function errMsg(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+  return formatBackendError(err);
 }
 
 export const useLibraryStore = create<LibraryStore>((set, get) => ({
