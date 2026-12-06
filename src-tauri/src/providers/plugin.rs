@@ -640,7 +640,7 @@ impl MusicProvider for PluginProvider {
         vars.insert("limit".to_string(), effective_limit.to_string());
 
         let client = reqwest::Client::builder()
-            .user_agent("Auraliq/1.0.0 (https://github.com/JustyPixels/auraliq)")
+            .user_agent("Auraliq/1.1.0 (https://github.com/JustyPixels/auraliq)")
             .timeout(Duration::from_secs(15))
             .build()
             .map_err(|e| AppError::Provider(e.to_string()))?;
@@ -724,7 +724,7 @@ impl MusicProvider for PluginProvider {
         })?;
 
         let client = reqwest::Client::builder()
-            .user_agent("Auraliq/1.0.0 (https://github.com/JustyPixels/auraliq)")
+            .user_agent("Auraliq/1.1.0 (https://github.com/JustyPixels/auraliq)")
             .timeout(Duration::from_secs(15))
             .build()
             .map_err(|e| AppError::Provider(e.to_string()))?;

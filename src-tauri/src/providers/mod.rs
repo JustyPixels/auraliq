@@ -357,7 +357,7 @@ impl ProviderRegistry {
     pub async fn install_plugin_from_url(&self, raw_url: &str) -> Result<PluginManifest, AppError> {
         let validated = validate_remote_url(raw_url, false)?;
         let client = reqwest::Client::builder()
-            .user_agent("Auraliq/1.0.0 (https://github.com/JustyPixels/auraliq)")
+            .user_agent("Auraliq/1.1.0 (https://github.com/JustyPixels/auraliq)")
             .timeout(Duration::from_secs(15))
             .build()
             .map_err(|e| AppError::Provider(e.to_string()))?;

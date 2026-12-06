@@ -138,7 +138,7 @@ impl MusicProvider for AudiusProvider {
 
     async fn search(&self, query: &str, limit: usize) -> Result<Vec<OnlineTrack>, AppError> {
         let client = reqwest::Client::builder()
-            .user_agent("Auraliq/1.0.0 (https://github.com/JustyPixels/auraliq)")
+            .user_agent("Auraliq/1.1.0 (https://github.com/JustyPixels/auraliq)")
             .timeout(Duration::from_secs(15))
             .build()
             .map_err(|e| AppError::Provider(e.to_string()))?;

@@ -58,9 +58,9 @@
         <div class="aq-panel__header">
           <div class="aq-panel__title-wrap">
             <span class="aq-led" aria-hidden="true"></span>
-            <span>Signal Deck // v1.0.0 MVP</span>
+            <span>Signal Deck // v1.1.0</span>
           </div>
-          <span class="aq-badge aq-badge--ok">v1.0.0 Released</span>
+          <span class="aq-badge aq-badge--ok">v1.1.0 Released</span>
         </div>
         <div class="aq-panel__body aq-hero">
           <div>
@@ -77,10 +77,10 @@
               <span class="aq-badge">0-Vuln Audit</span>
             </div>
             <div class="aq-row-wrap">
-              <a class="aq-btn aq-btn--primary" href="#downloads">Download v1.0.0 for Windows</a>
+              <a class="aq-btn aq-btn--primary" href="#downloads">Download v1.1.0 for Windows</a>
               <a
                 class="aq-btn"
-                href="https://github.com/JustyPixels/auraliq/releases/tag/v1.0.0"
+                href="https://github.com/JustyPixels/auraliq/releases/tag/v1.1.0"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -126,11 +126,11 @@
             </p>
           </article>
           <article class="aq-well">
-            <h3>Zero-Key &amp; BYOK Online Music</h3>
+            <h3>Free Base + Provider Plugin SDK</h3>
             <p>
-              Stream Audius, Internet Archive, Radio Browser, and Direct HTTPS URLs out of the box,
-              plus optional BYOK Jamendo, Freesound, and YouTube metadata stored in Windows
-              Credential Manager.
+              Stream Audius, Internet Archive, Radio Browser, and Direct HTTPS URLs out of the box
+              with zero accounts, or install standalone <code>.auraliq-plugin.json</code> manifests
+              for Jamendo, Freesound, YouTube, Spotify, or custom sources.
             </p>
           </article>
           <article class="aq-well">
@@ -165,21 +165,22 @@
         <div class="aq-panel__header">
           <div class="aq-panel__title-wrap">
             <span class="aq-led" aria-hidden="true"></span>
-            <span id="downloads-heading">Downloads — Auraliq v1.0.0 MVP</span>
+            <span id="downloads-heading">Downloads — Auraliq v1.1.0</span>
           </div>
           <span class="aq-badge aq-badge--ok">Windows 10/11 x64</span>
         </div>
         <div class="aq-panel__body aq-grid-2">
           <div class="aq-well">
-            <h3>Windows x64 Installer &amp; Portable</h3>
+            <h3>Windows x64 Installer, Portable &amp; Plugins</h3>
             <p>
-              Install Auraliq for your Windows user account with the NSIS installer, or run the
-              standalone Portable ZIP anywhere with zero installation.
+              Install Auraliq for your Windows user account with the NSIS installer, run the
+              standalone Portable ZIP, or grab the Official Plugins Pack (Jamendo, Freesound,
+              YouTube, Spotify).
             </p>
             <div class="aq-row-wrap" style="margin-top: 0.9rem">
               <a
                 class="aq-btn aq-btn--primary"
-                href="https://github.com/JustyPixels/auraliq/releases/download/v1.0.0/Auraliq_1.0.0_x64-setup.exe"
+                href="https://github.com/JustyPixels/auraliq/releases/download/v1.1.0/Auraliq_1.1.0_x64-setup.exe"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -187,7 +188,7 @@
               </a>
               <a
                 class="aq-btn"
-                href="https://github.com/JustyPixels/auraliq/releases/download/v1.0.0/Auraliq_1.0.0_x64-portable.zip"
+                href="https://github.com/JustyPixels/auraliq/releases/download/v1.1.0/Auraliq_1.1.0_x64-portable.zip"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -195,14 +196,22 @@
               </a>
               <a
                 class="aq-btn"
-                href="https://github.com/JustyPixels/auraliq/releases/download/v1.0.0/SHA256SUMS.txt"
+                href="https://github.com/JustyPixels/auraliq/releases/download/v1.1.0/Auraliq_1.1.0_official-plugins.zip"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Official Plugins (.zip)
+              </a>
+              <a
+                class="aq-btn"
+                href="https://github.com/JustyPixels/auraliq/releases/download/v1.1.0/SHA256SUMS.txt"
                 target="_blank"
                 rel="noreferrer"
               >
                 SHA256SUMS.txt
               </a>
             </div>
-            <pre class="aq-code">Get-FileHash .\Auraliq_1.0.0_x64-setup.exe -Algorithm SHA256</pre>
+            <pre class="aq-code">Get-FileHash .\Auraliq_1.1.0_x64-setup.exe -Algorithm SHA256</pre>
           </div>
 
           <div class="aq-well">
@@ -281,28 +290,36 @@ pnpm tauri dev</pre>
                   <td>None</td>
                 </tr>
                 <tr>
-                  <td><strong>Jamendo</strong></td>
+                  <td><strong>Jamendo (Plugin)</strong></td>
                   <td>Yes</td>
                   <td>Yes (CC MP3)</td>
                   <td>Artist-Permitted</td>
                   <td>Allowed (LRU)</td>
-                  <td>BYOK Client ID</td>
+                  <td>Plugin + Client ID</td>
                 </tr>
                 <tr>
-                  <td><strong>Freesound</strong></td>
+                  <td><strong>Freesound (Plugin)</strong></td>
                   <td>Yes</td>
                   <td>Yes (CC Previews)</td>
                   <td>No</td>
                   <td>Allowed (LRU)</td>
-                  <td>BYOK API Key</td>
+                  <td>Plugin + API Key</td>
                 </tr>
                 <tr>
-                  <td><strong>YouTube Data API v3</strong></td>
+                  <td><strong>YouTube (Plugin)</strong></td>
                   <td>Yes</td>
                   <td>External Watch Only</td>
                   <td>No (Prohibited)</td>
                   <td>No (Prohibited)</td>
-                  <td>BYOK API Key</td>
+                  <td>Plugin + API Key</td>
+                </tr>
+                <tr>
+                  <td><strong>Spotify (Plugin)</strong></td>
+                  <td>Yes (10 max)</td>
+                  <td>External Only</td>
+                  <td>No (Prohibited)</td>
+                  <td>No (Prohibited)</td>
+                  <td>Plugin + OAuth2 Keys</td>
                 </tr>
               </tbody>
             </table>
@@ -314,9 +331,9 @@ pnpm tauri dev</pre>
         <div class="aq-panel__header">
           <div class="aq-panel__title-wrap">
             <span class="aq-led" aria-hidden="true"></span>
-            <span id="roadmap-heading">Project Roadmap (0.1.0 &rarr; 1.0.0)</span>
+            <span id="roadmap-heading">Project Roadmap (0.1.0 &rarr; 1.1.0)</span>
           </div>
-          <span class="aq-badge aq-badge--ok">M0–M14 Complete (v1.0.0)</span>
+          <span class="aq-badge aq-badge--ok">v1.1.0 Released</span>
         </div>
         <div class="aq-panel__body aq-grid-3">
           <div class="aq-well">
@@ -355,10 +372,10 @@ pnpm tauri dev</pre>
             </p>
           </div>
           <div class="aq-well">
-            <h3>M14: v1.0.0 MVP Released</h3>
+            <h3>v1.0.0 &rarr; v1.1.0: Plugin SDK</h3>
             <p>
-              Automated Windows NSIS Installer, Portable ZIP, SHA-256 checksums, release notes, and
-              live documentation.
+              Windows NSIS Installer, Portable ZIP, SHA-256 checksums, Provider Plugin SDK v1,
+              standalone official plugins, and live Audius/error fixes.
             </p>
           </div>
         </div>

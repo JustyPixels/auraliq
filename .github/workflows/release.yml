@@ -73,11 +73,16 @@ jobs:
           $portableZip = "Auraliq_${version}_x64-portable.zip"
           Compress-Archive -Path "$portableDir/*" -DestinationPath "release-artifacts/$portableZip" -Force
 
+          $pluginsZip = "Auraliq_${version}_official-plugins.zip"
+          Compress-Archive -Path "plugins/*" -DestinationPath "release-artifacts/$pluginsZip" -Force
+
           $h1 = (Get-FileHash "release-artifacts/$installerName" -Algorithm SHA256).Hash.ToLowerInvariant()
           $h2 = (Get-FileHash "release-artifacts/$portableZip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $h3 = (Get-FileHash "release-artifacts/$pluginsZip" -Algorithm SHA256).Hash.ToLowerInvariant()
           @(
             "$h1  $installerName"
             "$h2  $portableZip"
+            "$h3  $pluginsZip"
           ) | Set-Content -Encoding Ascii "release-artifacts/SHA256SUMS.txt"
 
           Get-ChildItem release-artifacts | Select-Object Name, Length
