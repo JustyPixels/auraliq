@@ -91,25 +91,25 @@ pub fn parse_audius_tracks(raw_json: &str) -> Result<Vec<OnlineTrack>, AppError>
 
 #[async_trait]
 impl MusicProvider for AudiusProvider {
-    fn id(&self) -> &'static str {
+    fn id(&self) -> &str {
         "audius"
     }
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         "Audius"
     }
-    fn tier(&self) -> &'static str {
+    fn tier(&self) -> &str {
         "Tier 2 — MVP Online"
     }
-    fn status_label(&self) -> &'static str {
+    fn status_label(&self) -> &str {
         "Live (Free Streaming)"
     }
-    fn description(&self) -> &'static str {
+    fn description(&self) -> &str {
         "Open decentralized music catalog with free 320kbps streaming and zero account required."
     }
-    fn restriction_note(&self) -> &'static str {
+    fn restriction_note(&self) -> &str {
         "Downloads depend on individual artist permissions; streaming is free and open."
     }
-    fn auth_help(&self) -> Option<&'static str> {
+    fn auth_help(&self) -> Option<&str> {
         None
     }
     fn default_enabled(&self) -> bool {

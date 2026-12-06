@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use tauri::State;
 
 use crate::error::AppError;
@@ -54,6 +56,61 @@ pub fn clear_provider_credential(
         return Err(AppError::NotFound(format!("provider {provider_id}")));
     }
     CredentialStore::delete_secret(&provider_id, &field)
+}
+
+#[tauri::command]
+pub fn get_plugins_dir(state: State<'_, AppState>) -> Result<String, AppError> {
+    state
+        .providers
+        .plugins_dir()
+        .map(|p| p.to_string_lossy().into_owned())
+        .ok_or_else(|| AppError::Internal("Plugins directory is not configured".to_string()))
+}
+
+#[tauri::command]
+pub fn install_plugin_from_file(
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<ProviderInfo, AppError> {
+    let manifest = state.providers.install_plugin_from_file(Path::new(&path))?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| AppError::Internal("Database lock poisoned".to_string()))?;
+    state
+        .providers
+        .list_providers(&db)
+        .into_iter()
+        .find(|p| p.id == manifest.id)
+        .ok_or_else(|| AppError::Internal("Installed plugin missing from registry".to_string()))
+}
+
+#[tauri::command]
+pub async fn install_plugin_from_url(
+    url: String,
+    state: State<'_, AppState>,
+) -> Result<ProviderInfo, AppError> {
+    let manifest = state.providers.install_plugin_from_url(&url).await?;
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| AppError::Internal("Database lock poisoned".to_string()))?;
+    state
+        .providers
+        .list_providers(&db)
+        .into_iter()
+        .find(|p| p.id == manifest.id)
+        .ok_or_else(|| AppError::Internal("Installed plugin missing from registry".to_string()))
+}
+
+#[tauri::command]
+pub fn uninstall_plugin(provider_id: String, state: State<'_, AppState>) -> Result<(), AppError> {
+    state.providers.uninstall_plugin(&provider_id)
+}
+
+#[tauri::command]
+pub fn reload_plugins(state: State<'_, AppState>) -> Result<usize, AppError> {
+    state.providers.reload_plugins()
 }
 
 #[tauri::command]

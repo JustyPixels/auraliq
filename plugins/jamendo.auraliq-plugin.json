@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "id": "jamendo",
+  "name": "Jamendo",
+  "version": "1.0.0",
+  "author": "Auraliq Community Plugins",
+  "homepage": "https://devportal.jamendo.com",
+  "tier": "Plugin — BYOK Open Catalog",
+  "status_label": "Plugin (BYOK Client ID)",
+  "description": "600,000+ Creative Commons tracks with streaming and artist-permitted downloads.",
+  "restriction_note": "Requires your free Jamendo Client ID; respects Creative Commons track licenses.",
+  "auth_help": "Get a free Client ID at devportal.jamendo.com (35,000 requests/month non-commercial).",
+  "default_enabled": true,
+  "capabilities": {
+    "search": true,
+    "metadata": true,
+    "stream_playback": true,
+    "external_playback_only": false,
+    "playback_control": true,
+    "playlists": true,
+    "download": true,
+    "offline_cache_allowed": true,
+    "lyrics": false,
+    "requires_auth": true
+  },
+  "auth_fields": [
+    {
+      "key": "client_id",
+      "label": "Jamendo Client ID",
+      "is_secret": true
+    }
+  ],
+  "search": {
+    "url": "https://api.jamendo.com/v3.0/tracks/",
+    "method": "GET",
+    "default_query": "electronic",
+    "query_params": {
+      "client_id": "{{client_id}}",
+      "format": "json",
+      "limit": "{{limit}}",
+      "search": "{{query}}",
+      "audioformat": "mp32"
+    },
+    "items_path": "results",
+    "mapping": {
+      "external_id": "id",
+      "title": "name",
+      "artist": "artist_name",
+      "artist_fallback": "Jamendo Artist",
+      "album": "album_name",
+      "album_fallback": "Jamendo",
+      "duration": "duration",
+      "duration_unit": "seconds",
+      "stream_url": ["audio"],
+      "download_url": "audiodownload",
+      "downloadable_path": "audiodownload_allowed",
+      "artwork_url": ["album_image"],
+      "external_url_path": "shareurl",
+      "license": "license_ccurl"
+    }
+  }
+}

@@ -626,7 +626,15 @@ mod tests {
     fn enforces_provider_download_permissions() {
         let dir = tempdir().unwrap();
         let db = Arc::new(Mutex::new(Database::open_in_memory().unwrap()));
-        let providers = Arc::new(ProviderRegistry::new());
+        let providers =
+            Arc::new(ProviderRegistry::with_plugins_dir(dir.path().join("plugins")).unwrap());
+        providers
+            .install_plugin_from_json(include_str!("../../../plugins/youtube.auraliq-plugin.json"))
+            .unwrap();
+        providers
+            .install_plugin_from_json(include_str!("../../../plugins/jamendo.auraliq-plugin.json"))
+            .unwrap();
+
         let dm = DownloadManager::new(
             db,
             providers,

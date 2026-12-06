@@ -70,9 +70,10 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     fireEvent.click(screen.getByRole("tab", { name: "Providers" }));
+    expect(screen.getByText("Provider Plugin SDK")).toBeInTheDocument();
     expect(screen.getByText("Internet Archive")).toBeInTheDocument();
     expect(screen.getByText("Audius")).toBeInTheDocument();
-    expect(screen.getByText("YouTube")).toBeInTheDocument();
+    expect(screen.getByText("Radio Browser")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Layout & Sidebar" }));
     expect(screen.getByLabelText("Default Landing Page")).toBeInTheDocument();

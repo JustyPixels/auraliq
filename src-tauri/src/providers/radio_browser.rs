@@ -69,25 +69,25 @@ pub fn parse_radio_stations(raw_json: &str) -> Result<Vec<OnlineTrack>, AppError
 
 #[async_trait]
 impl MusicProvider for RadioBrowserProvider {
-    fn id(&self) -> &'static str {
+    fn id(&self) -> &str {
         "radio_browser"
     }
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         "Radio Browser"
     }
-    fn tier(&self) -> &'static str {
+    fn tier(&self) -> &str {
         "Tier 2 — MVP Online"
     }
-    fn status_label(&self) -> &'static str {
+    fn status_label(&self) -> &str {
         "Live (Global Radio)"
     }
-    fn description(&self) -> &'static str {
+    fn description(&self) -> &str {
         "Community-driven directory of free global internet radio stations."
     }
-    fn restriction_note(&self) -> &'static str {
+    fn restriction_note(&self) -> &str {
         "Live streams only; downloads and offline caching are disabled."
     }
-    fn auth_help(&self) -> Option<&'static str> {
+    fn auth_help(&self) -> Option<&str> {
         None
     }
     fn default_enabled(&self) -> bool {

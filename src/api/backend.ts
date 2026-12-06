@@ -36,7 +36,7 @@ export function isTauriRuntime(): boolean {
 }
 
 const ERROR_PREFIX_RE =
-  /^(provider error|database error|audio engine error|io error|invalid input|not found|security error):\s*/i;
+  /^(configuration error|provider error|database error|audio engine error|io error|not found|security error):\s*/i;
 
 function cleanErrorMessage(message: string): string {
   const trimmed = message.trim();
@@ -95,6 +95,16 @@ export async function pickDownloadFolder(): Promise<string | null> {
     directory: true,
     multiple: false,
     title: "Select Download Folder",
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function pickPluginFile(): Promise<string | null> {
+  const selected = await open({
+    directory: false,
+    multiple: false,
+    title: "Select Auraliq Provider Plugin (.json)",
+    filters: [{ name: "Auraliq Provider Plugin", extensions: ["json"] }],
   });
   return typeof selected === "string" ? selected : null;
 }
@@ -236,6 +246,12 @@ export const backendApi = {
     invoke<void>("save_provider_credential", { providerId, field, value }),
   clearProviderCredential: (providerId: string, field: string) =>
     invoke<void>("clear_provider_credential", { providerId, field }),
+  getPluginsDir: () => invoke<string>("get_plugins_dir"),
+  installPluginFromFile: (path: string) =>
+    invoke<ProviderInfo>("install_plugin_from_file", { path }),
+  installPluginFromUrl: (url: string) => invoke<ProviderInfo>("install_plugin_from_url", { url }),
+  uninstallPlugin: (providerId: string) => invoke<void>("uninstall_plugin", { providerId }),
+  reloadPlugins: () => invoke<number>("reload_plugins"),
   searchProvider: (providerId: string, query: string, limit = 20) =>
     invoke<ProviderSearchResult>("search_provider", { providerId, query, limit }),
   playOnlineTrack: (

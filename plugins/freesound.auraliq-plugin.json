@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "freesound",
+  "name": "Freesound",
+  "version": "1.0.0",
+  "author": "Auraliq Community Plugins",
+  "homepage": "https://freesound.org/apiv2/apply",
+  "tier": "Plugin — BYOK Open Catalog",
+  "status_label": "Plugin (BYOK API Key)",
+  "description": "500,000+ Creative Commons ambient loops, synth stems, and field recordings.",
+  "restriction_note": "Requires your free Freesound APIv2 key; streams high-quality MP3 previews.",
+  "auth_help": "Register a free API key at freesound.org/apiv2/apply.",
+  "default_enabled": true,
+  "capabilities": {
+    "search": true,
+    "metadata": true,
+    "stream_playback": true,
+    "external_playback_only": false,
+    "playback_control": true,
+    "playlists": false,
+    "download": false,
+    "offline_cache_allowed": true,
+    "lyrics": false,
+    "requires_auth": true
+  },
+  "auth_fields": [
+    {
+      "key": "api_key",
+      "label": "Freesound API Key",
+      "is_secret": true
+    }
+  ],
+  "search": {
+    "url": "https://freesound.org/apiv2/search/text/",
+    "method": "GET",
+    "default_query": "ambient synth",
+    "query_params": {
+      "query": "{{query}}",
+      "fields": "id,name,username,duration,previews,license,url",
+      "page_size": "{{limit}}",
+      "token": "{{api_key}}"
+    },
+    "items_path": "results",
+    "mapping": {
+      "external_id": "id",
+      "title": "name",
+      "artist": "username",
+      "artist_fallback": "Freesound Creator",
+      "album_fallback": "Freesound CC Audio",
+      "duration": "duration",
+      "duration_unit": "seconds",
+      "stream_url": ["previews.preview-hq-mp3", "previews.preview-lq-mp3"],
+      "external_url_path": "url",
+      "license": "license"
+    }
+  }
+}

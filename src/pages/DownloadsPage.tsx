@@ -175,7 +175,7 @@ export function DownloadsPage() {
             <EmptyState
               icon={<Download size={20} />}
               title="No Downloads Queued"
-              description="Permanent downloads are permitted exclusively for open/CC sources such as Internet Archive and artist-approved Jamendo tracks. Use Search to queue permitted tracks."
+              description="Permanent downloads are permitted exclusively for open/CC sources such as Internet Archive and download-permitted provider plugins. Use Search to queue permitted tracks."
             />
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>

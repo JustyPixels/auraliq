@@ -8,7 +8,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { backendApi, formatBackendError, formatDurationMs, isTauriRuntime } from "../api/backend";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
@@ -17,22 +17,12 @@ import { Panel } from "../components/Panel";
 import { useDownloadsStore } from "../stores/useDownloadsStore";
 import { useLibraryStore } from "../stores/useLibraryStore";
 import { usePlayerStore } from "../stores/usePlayerStore";
+import { useProvidersStore } from "../stores/useProvidersStore";
 import type { TrackRecord } from "../types/music";
 import type { OnlineTrack } from "../types/providers";
 
-type SourceFilter =
-  "local" | "audius" | "internet_archive" | "radio_browser" | "jamendo" | "freesound" | "youtube";
+type SourceFilter = string;
 type DurationFilter = "any" | "short" | "medium" | "long";
-
-const SOURCE_FILTERS: readonly { id: SourceFilter; label: string }[] = [
-  { id: "local", label: "Local Library" },
-  { id: "audius", label: "Audius" },
-  { id: "internet_archive", label: "Internet Archive" },
-  { id: "radio_browser", label: "Radio Browser" },
-  { id: "jamendo", label: "Jamendo (Key)" },
-  { id: "freesound", label: "Freesound (Key)" },
-  { id: "youtube", label: "YouTube (Key)" },
-];
 
 const HISTORY_KEY = "auraliq.searchHistory.v1";
 
@@ -61,9 +51,29 @@ export function SearchPage() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const genres = useLibraryStore((state) => state.genres);
+  const providers = useProvidersStore((state) => state.providers);
   const { playTrackList, playOnlineTrackList, addToQueue, addOnlineToQueue } = usePlayerStore();
   const enqueueDownload = useDownloadsStore((state) => state.enqueueDownload);
   const inTauri = isTauriRuntime();
+
+  const sourceFilters = useMemo(() => {
+    const base: { id: string; label: string }[] = [{ id: "local", label: "Local Library" }];
+    for (const p of providers) {
+      if (p.id !== "local" && p.enabled && p.capabilities.search) {
+        base.push({
+          id: p.id,
+          label: p.is_plugin ? `${p.name} (Plugin)` : p.name,
+        });
+      }
+    }
+    return base;
+  }, [providers]);
+
+  useEffect(() => {
+    if (sourceFilter !== "local" && !sourceFilters.some((f) => f.id === sourceFilter)) {
+      setSourceFilter("local");
+    }
+  }, [sourceFilter, sourceFilters]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -169,11 +179,11 @@ export function SearchPage() {
     setSourceFilter(previous);
   };
 
-  const activeSourceLabel =
-    SOURCE_FILTERS.find((f) => f.id === sourceFilter)?.label ?? sourceFilter;
+  const activeProvider = providers.find((p) => p.id === sourceFilter);
+  const activeSourceLabel = sourceFilters.find((f) => f.id === sourceFilter)?.label ?? sourceFilter;
   const previousSource = sourceHistory[sourceHistory.length - 1] ?? "local";
   const previousSourceLabel =
-    SOURCE_FILTERS.find((f) => f.id === previousSource)?.label ?? "Local Library";
+    sourceFilters.find((f) => f.id === previousSource)?.label ?? "Local Library";
   const canGoBack = sourceFilter !== "local" || sourceHistory.length > 0;
 
   const resultCount = sourceFilter === "local" ? localResults.length : onlineResults.length;
@@ -226,7 +236,7 @@ export function SearchPage() {
           </div>
 
           <div className="aq-row-wrap" role="group" aria-label="Source filters">
-            {SOURCE_FILTERS.map((filter) => (
+            {sourceFilters.map((filter) => (
               <Button
                 key={filter.id}
                 size="sm"
@@ -382,7 +392,8 @@ export function SearchPage() {
                   {track.duration_ms > 0 ? formatDurationMs(track.duration_ms) : "LIVE"}
                 </span>
                 <div className="aq-row-wrap">
-                  {track.provider_id === "youtube" ? (
+                  {activeProvider?.capabilities.external_playback_only ||
+                  !activeProvider?.capabilities.stream_playback ? (
                     track.external_url && (
                       <a
                         href={track.external_url}
@@ -391,7 +402,7 @@ export function SearchPage() {
                         className="aq-btn aq-btn--secondary aq-btn--sm"
                       >
                         <ExternalLink size={13} />
-                        Watch
+                        Open
                       </a>
                     )
                   ) : (
@@ -412,7 +423,7 @@ export function SearchPage() {
                       >
                         <ListPlus size={14} />
                       </Button>
-                      {track.downloadable && (
+                      {track.downloadable && activeProvider?.capabilities.download && (
                         <Button
                           size="icon"
                           variant="secondary"
@@ -452,7 +463,7 @@ export function SearchPage() {
             description={
               sourceFilter === "local"
                 ? "Type to search your local SQLite FTS5 library by title, artist, album, or genre."
-                : "Select Audius, Internet Archive, or Radio Browser for free zero-config streaming, or add your own API keys for Jamendo, Freesound, and YouTube in Settings -> Providers."
+                : "Audius, Internet Archive, and Radio Browser stream free with zero account, or install external provider plugins in Settings -> Providers."
             }
           />
         )}

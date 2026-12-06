@@ -115,7 +115,11 @@ fn audio_dsp_eq_replaygain_crossfade_and_fft_pipeline() {
 fn download_and_cache_tos_and_lru_pipeline() {
     let dir = tempdir().unwrap();
     let db = Arc::new(Mutex::new(Database::open_in_memory().unwrap()));
-    let providers = Arc::new(ProviderRegistry::new());
+    let providers =
+        Arc::new(ProviderRegistry::with_plugins_dir(dir.path().join("plugins")).unwrap());
+    providers
+        .install_plugin_from_json(include_str!("../../plugins/youtube.auraliq-plugin.json"))
+        .unwrap();
 
     let dm = DownloadManager::new(
         Arc::clone(&db),

@@ -35,6 +35,12 @@ pub struct ProviderInfo {
     pub auth_help: Option<String>,
     pub capabilities: ProviderCapabilities,
     pub auth_fields: Vec<ProviderAuthField>,
+    #[serde(default)]
+    pub is_plugin: bool,
+    #[serde(default)]
+    pub plugin_version: Option<String>,
+    #[serde(default)]
+    pub plugin_author: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

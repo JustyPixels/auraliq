@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { backendApi, formatBackendError, isTauriRuntime } from "../api/backend";
+import { backendApi, formatBackendError, isTauriRuntime, pickPluginFile } from "../api/backend";
 import type { ProviderInfo } from "../types/providers";
 
 export const DEFAULT_PROVIDERS: readonly ProviderInfo[] = [
@@ -14,6 +14,9 @@ export const DEFAULT_PROVIDERS: readonly ProviderInfo[] = [
     implemented_for_streaming: true,
     auth_configured: true,
     auth_help: null,
+    is_plugin: false,
+    plugin_version: null,
+    plugin_author: null,
     capabilities: {
       search: true,
       metadata: true,
@@ -41,6 +44,9 @@ export const DEFAULT_PROVIDERS: readonly ProviderInfo[] = [
     implemented_for_streaming: true,
     auth_configured: true,
     auth_help: null,
+    is_plugin: false,
+    plugin_version: null,
+    plugin_author: null,
     capabilities: {
       search: true,
       metadata: true,
@@ -67,6 +73,9 @@ export const DEFAULT_PROVIDERS: readonly ProviderInfo[] = [
     implemented_for_streaming: true,
     auth_configured: true,
     auth_help: null,
+    is_plugin: false,
+    plugin_version: null,
+    plugin_author: null,
     capabilities: {
       search: true,
       metadata: true,
@@ -92,6 +101,9 @@ export const DEFAULT_PROVIDERS: readonly ProviderInfo[] = [
     implemented_for_streaming: true,
     auth_configured: true,
     auth_help: null,
+    is_plugin: false,
+    plugin_version: null,
+    plugin_author: null,
     capabilities: {
       search: true,
       metadata: true,
@@ -117,6 +129,9 @@ export const DEFAULT_PROVIDERS: readonly ProviderInfo[] = [
     implemented_for_streaming: true,
     auth_configured: true,
     auth_help: null,
+    is_plugin: false,
+    plugin_version: null,
+    plugin_author: null,
     capabilities: {
       search: false,
       metadata: true,
@@ -131,127 +146,32 @@ export const DEFAULT_PROVIDERS: readonly ProviderInfo[] = [
     },
     auth_fields: [],
   },
-  {
-    id: "jamendo",
-    name: "Jamendo",
-    tier: "Tier 2B — BYOK Open Catalog",
-    status_label: "Live (BYOK Client ID)",
-    description: "600,000+ Creative Commons tracks with streaming and artist-permitted downloads.",
-    restriction_note:
-      "Requires your free Jamendo Client ID; respects Creative Commons track licenses.",
-    enabled: true,
-    implemented_for_streaming: true,
-    auth_configured: false,
-    auth_help:
-      "Get a free Client ID at devportal.jamendo.com (35,000 requests/month non-commercial).",
-    capabilities: {
-      search: true,
-      metadata: true,
-      stream_playback: true,
-      external_playback_only: false,
-      playback_control: true,
-      playlists: true,
-      download: true,
-      offline_cache_allowed: true,
-      lyrics: false,
-      requires_auth: true,
-    },
-    auth_fields: [{ key: "client_id", label: "Jamendo Client ID", is_secret: true }],
-  },
-  {
-    id: "freesound",
-    name: "Freesound",
-    tier: "Tier 2B — BYOK Open Catalog",
-    status_label: "Live (BYOK API Key)",
-    description: "500,000+ Creative Commons ambient loops, synth stems, and field recordings.",
-    restriction_note: "Requires your free Freesound APIv2 key; streams high-quality MP3 previews.",
-    enabled: true,
-    implemented_for_streaming: true,
-    auth_configured: false,
-    auth_help: "Register a free API key at freesound.org/apiv2/apply.",
-    capabilities: {
-      search: true,
-      metadata: true,
-      stream_playback: true,
-      external_playback_only: false,
-      playback_control: true,
-      playlists: false,
-      download: false,
-      offline_cache_allowed: true,
-      lyrics: false,
-      requires_auth: true,
-    },
-    auth_fields: [{ key: "api_key", label: "Freesound API Key", is_secret: true }],
-  },
-  {
-    id: "youtube",
-    name: "YouTube",
-    tier: "Tier 3 — Optional Restricted",
-    status_label: "BYOK Search (External)",
-    description: "YouTube Data API v3 search with compliant external YouTube watch handoff.",
-    restriction_note:
-      "YouTube ToS strictly prohibits audio ripping, hidden/audio-only play, downloading, and offline caching.",
-    enabled: false,
-    implemented_for_streaming: false,
-    auth_configured: false,
-    auth_help: "Create a YouTube Data API v3 key in Google Cloud Console.",
-    capabilities: {
-      search: true,
-      metadata: true,
-      stream_playback: false,
-      external_playback_only: true,
-      playback_control: true,
-      playlists: false,
-      download: false,
-      offline_cache_allowed: false,
-      lyrics: false,
-      requires_auth: true,
-    },
-    auth_fields: [{ key: "api_key", label: "YouTube Data API v3 Key", is_secret: true }],
-  },
-  {
-    id: "spotify",
-    name: "Spotify",
-    tier: "Tier 3 — Optional Restricted",
-    status_label: "Restricted (Metadata)",
-    description: "Metadata lookup and Spotify Connect / external player handoff.",
-    restriction_note:
-      "2026 Spotify Dev Mode requires developer Premium, caps at 5 users, and prohibits downloads or stream extraction.",
-    enabled: false,
-    implemented_for_streaming: false,
-    auth_configured: false,
-    auth_help: "Optional Spotify Developer Client ID (requires Spotify Premium developer account).",
-    capabilities: {
-      search: true,
-      metadata: true,
-      stream_playback: false,
-      external_playback_only: true,
-      playback_control: true,
-      playlists: false,
-      download: false,
-      offline_cache_allowed: false,
-      lyrics: false,
-      requires_auth: true,
-    },
-    auth_fields: [{ key: "client_id", label: "Spotify Client ID", is_secret: true }],
-  },
 ];
 
 export interface ProvidersStore {
   providers: ProviderInfo[];
+  pluginsDir: string | null;
   loading: boolean;
   error: string | null;
+  pluginNotice: string | null;
   refreshProviders: () => Promise<void>;
+  refreshPluginsDir: () => Promise<void>;
   toggleProviderEnabled: (providerId: string, enabled: boolean) => Promise<void>;
   saveCredential: (providerId: string, field: string, value: string) => Promise<void>;
   clearCredential: (providerId: string, field: string) => Promise<void>;
+  installPluginFromDialog: () => Promise<void>;
+  installPluginFromUrl: (url: string) => Promise<void>;
+  uninstallPlugin: (providerId: string) => Promise<void>;
+  reloadPlugins: () => Promise<void>;
   getProvider: (providerId: string) => ProviderInfo | undefined;
 }
 
 export const useProvidersStore = create<ProvidersStore>((set, get) => ({
   providers: [...DEFAULT_PROVIDERS],
+  pluginsDir: null,
   loading: false,
   error: null,
+  pluginNotice: null,
 
   refreshProviders: async () => {
     if (!isTauriRuntime()) {
@@ -263,6 +183,18 @@ export const useProvidersStore = create<ProvidersStore>((set, get) => ({
       set({ providers, loading: false });
     } catch (err) {
       set({ loading: false, error: formatBackendError(err) });
+    }
+  },
+
+  refreshPluginsDir: async () => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    try {
+      const pluginsDir = await backendApi.getPluginsDir();
+      set({ pluginsDir });
+    } catch {
+      // Non-fatal if plugins dir cannot be queried
     }
   },
 
@@ -300,6 +232,71 @@ export const useProvidersStore = create<ProvidersStore>((set, get) => ({
     try {
       await backendApi.clearProviderCredential(providerId, field);
       await get().refreshProviders();
+    } catch (err) {
+      set({ error: formatBackendError(err) });
+    }
+  },
+
+  installPluginFromDialog: async () => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    set({ error: null, pluginNotice: null });
+    try {
+      const path = await pickPluginFile();
+      if (!path) {
+        return;
+      }
+      const installed = await backendApi.installPluginFromFile(path);
+      await get().refreshProviders();
+      set({
+        pluginNotice: `Installed plugin "${installed.name}" (${installed.plugin_version ?? "1.0.0"}).`,
+      });
+    } catch (err) {
+      set({ error: formatBackendError(err) });
+    }
+  },
+
+  installPluginFromUrl: async (url) => {
+    const trimmed = url.trim();
+    if (!isTauriRuntime() || !trimmed) {
+      return;
+    }
+    set({ error: null, pluginNotice: null });
+    try {
+      const installed = await backendApi.installPluginFromUrl(trimmed);
+      await get().refreshProviders();
+      set({
+        pluginNotice: `Installed plugin "${installed.name}" (${installed.plugin_version ?? "1.0.0"}).`,
+      });
+    } catch (err) {
+      set({ error: formatBackendError(err) });
+    }
+  },
+
+  uninstallPlugin: async (providerId) => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    set({ error: null, pluginNotice: null });
+    try {
+      await backendApi.uninstallPlugin(providerId);
+      await get().refreshProviders();
+      set({ pluginNotice: `Uninstalled plugin "${providerId}".` });
+    } catch (err) {
+      set({ error: formatBackendError(err) });
+    }
+  },
+
+  reloadPlugins: async () => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    set({ error: null, pluginNotice: null });
+    try {
+      const count = await backendApi.reloadPlugins();
+      await get().refreshProviders();
+      set({ pluginNotice: `Reloaded ${count} provider plugin${count === 1 ? "" : "s"}.` });
     } catch (err) {
       set({ error: formatBackendError(err) });
     }

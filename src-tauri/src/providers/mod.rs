@@ -1,41 +1,50 @@
 pub mod audius;
-pub mod freesound;
 pub mod internet_archive;
-pub mod jamendo;
+pub mod plugin;
 pub mod radio_browser;
 pub mod types;
-pub mod youtube;
 
-use std::sync::Arc;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 use async_trait::async_trait;
 
 use crate::database::Database;
 use crate::error::AppError;
 use crate::security::credentials::CredentialStore;
+use crate::security::validation::validate_remote_url;
 use audius::AudiusProvider;
-use freesound::FreesoundProvider;
 use internet_archive::InternetArchiveProvider;
-use jamendo::JamendoProvider;
+use plugin::{PluginManifest, PluginProvider, MAX_PLUGIN_MANIFEST_BYTES, RESERVED_BUILTIN_IDS};
 use radio_browser::RadioBrowserProvider;
 pub use types::{
     OnlineTrack, ProviderAuthField, ProviderCapabilities, ProviderInfo, ProviderSearchResult,
 };
-use youtube::YouTubeProvider;
 
 #[async_trait]
 pub trait MusicProvider: Send + Sync {
-    fn id(&self) -> &'static str;
-    fn name(&self) -> &'static str;
-    fn tier(&self) -> &'static str;
-    fn status_label(&self) -> &'static str;
-    fn description(&self) -> &'static str;
-    fn restriction_note(&self) -> &'static str;
-    fn auth_help(&self) -> Option<&'static str>;
+    fn id(&self) -> &str;
+    fn name(&self) -> &str;
+    fn tier(&self) -> &str;
+    fn status_label(&self) -> &str;
+    fn description(&self) -> &str;
+    fn restriction_note(&self) -> &str;
+    fn auth_help(&self) -> Option<&str>;
     fn default_enabled(&self) -> bool;
     fn implemented_for_streaming(&self) -> bool;
     fn capabilities(&self) -> ProviderCapabilities;
     fn auth_fields(&self) -> Vec<ProviderAuthField>;
+    fn is_plugin(&self) -> bool {
+        false
+    }
+    fn plugin_version(&self) -> Option<&str> {
+        None
+    }
+    fn plugin_author(&self) -> Option<&str> {
+        None
+    }
 
     async fn search(&self, _query: &str, _limit: usize) -> Result<Vec<OnlineTrack>, AppError> {
         Err(AppError::UnsupportedProviderAction(format!(
@@ -68,25 +77,25 @@ struct DescriptorProvider {
 
 #[async_trait]
 impl MusicProvider for DescriptorProvider {
-    fn id(&self) -> &'static str {
+    fn id(&self) -> &str {
         self.id
     }
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         self.name
     }
-    fn tier(&self) -> &'static str {
+    fn tier(&self) -> &str {
         self.tier
     }
-    fn status_label(&self) -> &'static str {
+    fn status_label(&self) -> &str {
         self.status_label
     }
-    fn description(&self) -> &'static str {
+    fn description(&self) -> &str {
         self.description
     }
-    fn restriction_note(&self) -> &'static str {
+    fn restriction_note(&self) -> &str {
         self.restriction_note
     }
-    fn auth_help(&self) -> Option<&'static str> {
+    fn auth_help(&self) -> Option<&str> {
         self.auth_help
     }
     fn default_enabled(&self) -> bool {
@@ -110,103 +119,153 @@ impl MusicProvider for DescriptorProvider {
     }
 }
 
+fn builtin_free_providers() -> Vec<Arc<dyn MusicProvider>> {
+    vec![
+        Arc::new(DescriptorProvider {
+            id: "local",
+            name: "Local Library",
+            tier: "Tier 1 — MVP Core",
+            status_label: "Active (M4)",
+            description: "Offline local music folders with Symphonia decoding and SQLite FTS5.",
+            restriction_note: "WMA is unsupported by Symphonia; all data stays local.",
+            auth_help: None,
+            default_enabled: true,
+            implemented_for_streaming: true,
+            capabilities: ProviderCapabilities {
+                search: true,
+                metadata: true,
+                stream_playback: true,
+                external_playback_only: false,
+                playback_control: true,
+                playlists: true,
+                download: false,
+                offline_cache_allowed: false,
+                lyrics: false,
+                requires_auth: false,
+            },
+            auth_fields: vec![],
+        }),
+        Arc::new(AudiusProvider),
+        Arc::new(InternetArchiveProvider),
+        Arc::new(RadioBrowserProvider),
+        Arc::new(DescriptorProvider {
+            id: "direct_url",
+            name: "Direct Audio URLs & RSS",
+            tier: "Tier 2 — MVP Online",
+            status_label: "Live (Stream URL)",
+            description: "User-supplied HTTPS audio stream links and direct MP3/OGG/FLAC URLs.",
+            restriction_note: "URLs are validated against SSRF and private-IP blocklists.",
+            auth_help: None,
+            default_enabled: true,
+            implemented_for_streaming: true,
+            capabilities: ProviderCapabilities {
+                search: false,
+                metadata: true,
+                stream_playback: true,
+                external_playback_only: false,
+                playback_control: true,
+                playlists: false,
+                download: false,
+                offline_cache_allowed: false,
+                lyrics: false,
+                requires_auth: false,
+            },
+            auth_fields: vec![],
+        }),
+    ]
+}
+
+fn load_plugins_from_dir(dir: &Path) -> Result<Vec<Arc<dyn MusicProvider>>, AppError> {
+    if !dir.exists() {
+        return Ok(vec![]);
+    }
+    let mut loaded: Vec<(String, Arc<dyn MusicProvider>)> = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let is_json = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("json"));
+        if !is_json {
+            continue;
+        }
+        let Ok(meta) = fs::metadata(&path) else {
+            continue;
+        };
+        if meta.len() as usize > MAX_PLUGIN_MANIFEST_BYTES {
+            continue;
+        }
+        let Ok(raw) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_str::<PluginManifest>(&raw) else {
+            continue;
+        };
+        let Ok(provider) = PluginProvider::new(manifest) else {
+            continue;
+        };
+        let id = provider.id().to_string();
+        if loaded.iter().any(|(existing, _)| existing == &id) {
+            continue;
+        }
+        loaded.push((id, Arc::new(provider)));
+    }
+    loaded.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(loaded.into_iter().map(|(_, p)| p).collect())
+}
+
 pub struct ProviderRegistry {
-    providers: Vec<Arc<dyn MusicProvider>>,
+    builtins: Vec<Arc<dyn MusicProvider>>,
+    plugins: RwLock<Vec<Arc<dyn MusicProvider>>>,
+    plugins_dir: Option<PathBuf>,
 }
 
 impl ProviderRegistry {
     pub fn new() -> Self {
-        let providers: Vec<Arc<dyn MusicProvider>> = vec![
-            Arc::new(DescriptorProvider {
-                id: "local",
-                name: "Local Library",
-                tier: "Tier 1 — MVP Core",
-                status_label: "Active (M4)",
-                description: "Offline local music folders with Symphonia decoding and SQLite FTS5.",
-                restriction_note: "WMA is unsupported by Symphonia; all data stays local.",
-                auth_help: None,
-                default_enabled: true,
-                implemented_for_streaming: true,
-                capabilities: ProviderCapabilities {
-                    search: true,
-                    metadata: true,
-                    stream_playback: true,
-                    external_playback_only: false,
-                    playback_control: true,
-                    playlists: true,
-                    download: false,
-                    offline_cache_allowed: false,
-                    lyrics: false,
-                    requires_auth: false,
-                },
-                auth_fields: vec![],
-            }),
-            Arc::new(AudiusProvider),
-            Arc::new(InternetArchiveProvider),
-            Arc::new(RadioBrowserProvider),
-            Arc::new(DescriptorProvider {
-                id: "direct_url",
-                name: "Direct Audio URLs & RSS",
-                tier: "Tier 2 — MVP Online",
-                status_label: "Live (Stream URL)",
-                description: "User-supplied HTTPS audio stream links and direct MP3/OGG/FLAC URLs.",
-                restriction_note: "URLs are validated against SSRF and private-IP blocklists.",
-                auth_help: None,
-                default_enabled: true,
-                implemented_for_streaming: true,
-                capabilities: ProviderCapabilities {
-                    search: false,
-                    metadata: true,
-                    stream_playback: true,
-                    external_playback_only: false,
-                    playback_control: true,
-                    playlists: false,
-                    download: false,
-                    offline_cache_allowed: false,
-                    lyrics: false,
-                    requires_auth: false,
-                },
-                auth_fields: vec![],
-            }),
-            Arc::new(JamendoProvider),
-            Arc::new(FreesoundProvider),
-            Arc::new(YouTubeProvider),
-            Arc::new(DescriptorProvider {
-                id: "spotify",
-                name: "Spotify",
-                tier: "Tier 3 — Optional Restricted",
-                status_label: "Restricted (Metadata)",
-                description: "Metadata lookup and Spotify Connect / external player handoff.",
-                restriction_note: "2026 Spotify Dev Mode requires developer Premium, caps at 5 users, and prohibits downloads or stream extraction.",
-                auth_help: Some("Optional Spotify Developer Client ID (requires Spotify Premium developer account)."),
-                default_enabled: false,
-                implemented_for_streaming: false,
-                capabilities: ProviderCapabilities {
-                    search: true,
-                    metadata: true,
-                    stream_playback: false,
-                    external_playback_only: true,
-                    playback_control: true,
-                    playlists: false,
-                    download: false,
-                    offline_cache_allowed: false,
-                    lyrics: false,
-                    requires_auth: true,
-                },
-                auth_fields: vec![("client_id", "Spotify Client ID", true)],
-            }),
-        ];
-
-        Self { providers }
+        Self {
+            builtins: builtin_free_providers(),
+            plugins: RwLock::new(Vec::new()),
+            plugins_dir: None,
+        }
     }
 
-    pub fn get(&self, provider_id: &str) -> Option<&Arc<dyn MusicProvider>> {
-        self.providers.iter().find(|p| p.id() == provider_id)
+    pub fn with_plugins_dir(dir: PathBuf) -> Result<Self, AppError> {
+        fs::create_dir_all(&dir)?;
+        let loaded = load_plugins_from_dir(&dir)?;
+        Ok(Self {
+            builtins: builtin_free_providers(),
+            plugins: RwLock::new(loaded),
+            plugins_dir: Some(dir),
+        })
+    }
+
+    pub fn plugins_dir(&self) -> Option<&Path> {
+        self.plugins_dir.as_deref()
+    }
+
+    pub fn is_builtin(&self, provider_id: &str) -> bool {
+        RESERVED_BUILTIN_IDS.contains(&provider_id)
+    }
+
+    pub fn get(&self, provider_id: &str) -> Option<Arc<dyn MusicProvider>> {
+        if let Some(found) = self.builtins.iter().find(|p| p.id() == provider_id) {
+            return Some(Arc::clone(found));
+        }
+        let guard = self.plugins.read().ok()?;
+        guard.iter().find(|p| p.id() == provider_id).map(Arc::clone)
     }
 
     pub fn list_providers(&self, db: &Database) -> Vec<ProviderInfo> {
-        self.providers
-            .iter()
+        let mut all: Vec<Arc<dyn MusicProvider>> = self.builtins.clone();
+        if let Ok(guard) = self.plugins.read() {
+            all.extend(guard.iter().cloned());
+        }
+
+        all.into_iter()
             .map(|p| {
                 let enabled = db
                     .is_provider_enabled(p.id(), p.default_enabled())
@@ -233,9 +292,126 @@ impl ProviderRegistry {
                     auth_help: p.auth_help().map(ToString::to_string),
                     capabilities: p.capabilities(),
                     auth_fields: fields,
+                    is_plugin: p.is_plugin(),
+                    plugin_version: p.plugin_version().map(ToString::to_string),
+                    plugin_author: p.plugin_author().map(ToString::to_string),
                 }
             })
             .collect()
+    }
+
+    pub fn reload_plugins(&self) -> Result<usize, AppError> {
+        let Some(dir) = &self.plugins_dir else {
+            return Ok(0);
+        };
+        let loaded = load_plugins_from_dir(dir)?;
+        let count = loaded.len();
+        let mut guard = self
+            .plugins
+            .write()
+            .map_err(|_| AppError::Internal("Plugin registry lock poisoned".to_string()))?;
+        *guard = loaded;
+        Ok(count)
+    }
+
+    pub fn install_plugin_from_json(&self, raw_json: &str) -> Result<PluginManifest, AppError> {
+        if raw_json.len() > MAX_PLUGIN_MANIFEST_BYTES {
+            return Err(AppError::Config(
+                "Plugin manifest exceeds 256 KB limit".to_string(),
+            ));
+        }
+        let manifest: PluginManifest = serde_json::from_str(raw_json)
+            .map_err(|e| AppError::Config(format!("Invalid plugin manifest JSON: {e}")))?;
+        let provider = PluginProvider::new(manifest.clone())?;
+
+        let Some(dir) = &self.plugins_dir else {
+            return Err(AppError::Internal(
+                "Plugins directory is not configured".to_string(),
+            ));
+        };
+        fs::create_dir_all(dir)?;
+        let target = dir.join(format!("{}.auraliq-plugin.json", manifest.id));
+        let legacy = dir.join(format!("{}.json", manifest.id));
+        if legacy.exists() && legacy != target {
+            let _ = fs::remove_file(&legacy);
+        }
+        let pretty = serde_json::to_string_pretty(&manifest)
+            .map_err(|e| AppError::Internal(e.to_string()))?;
+        fs::write(&target, pretty)?;
+        drop(provider);
+        self.reload_plugins()?;
+        Ok(manifest)
+    }
+
+    pub fn install_plugin_from_file(&self, path: &Path) -> Result<PluginManifest, AppError> {
+        let meta = fs::metadata(path)?;
+        if meta.len() as usize > MAX_PLUGIN_MANIFEST_BYTES {
+            return Err(AppError::Config(
+                "Plugin manifest file exceeds 256 KB limit".to_string(),
+            ));
+        }
+        let raw = fs::read_to_string(path)?;
+        self.install_plugin_from_json(&raw)
+    }
+
+    pub async fn install_plugin_from_url(&self, raw_url: &str) -> Result<PluginManifest, AppError> {
+        let validated = validate_remote_url(raw_url, false)?;
+        let client = reqwest::Client::builder()
+            .user_agent("Auraliq/1.0.0 (https://github.com/JustyPixels/auraliq)")
+            .timeout(Duration::from_secs(15))
+            .build()
+            .map_err(|e| AppError::Provider(e.to_string()))?;
+
+        let resp = client
+            .get(validated)
+            .send()
+            .await
+            .map_err(|e| AppError::Provider(format!("Plugin fetch failed: {e}")))?;
+        if !resp.status().is_success() {
+            return Err(AppError::Provider(format!(
+                "Plugin URL returned HTTP {}",
+                resp.status()
+            )));
+        }
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(|e| AppError::Provider(e.to_string()))?;
+        if bytes.len() > MAX_PLUGIN_MANIFEST_BYTES {
+            return Err(AppError::Config(
+                "Remote plugin manifest exceeds 256 KB limit".to_string(),
+            ));
+        }
+        let raw = std::str::from_utf8(&bytes)
+            .map_err(|_| AppError::Config("Plugin manifest must be valid UTF-8".to_string()))?;
+        self.install_plugin_from_json(raw)
+    }
+
+    pub fn uninstall_plugin(&self, provider_id: &str) -> Result<(), AppError> {
+        if self.is_builtin(provider_id) {
+            return Err(AppError::Config(format!(
+                "Built-in provider '{provider_id}' cannot be uninstalled"
+            )));
+        }
+        let existing = self
+            .get(provider_id)
+            .ok_or_else(|| AppError::NotFound(format!("plugin {provider_id}")))?;
+        for field in existing.auth_fields() {
+            let _ = CredentialStore::delete_secret(provider_id, &field.key);
+        }
+
+        if let Some(dir) = &self.plugins_dir {
+            for candidate in [
+                dir.join(format!("{provider_id}.auraliq-plugin.json")),
+                dir.join(format!("{provider_id}.json")),
+            ] {
+                if candidate.exists() {
+                    fs::remove_file(candidate)?;
+                }
+            }
+        }
+        self.reload_plugins()?;
+        Ok(())
     }
 
     pub async fn search(
@@ -293,27 +469,58 @@ impl Default for ProviderRegistry {
 
 #[cfg(test)]
 mod tests {
+    use tempfile::tempdir;
+
     use super::*;
 
     #[test]
-    fn enforces_tos_capability_invariants() {
+    fn base_registry_contains_only_free_zero_account_providers() {
         let registry = ProviderRegistry::new();
-        let yt = registry.get("youtube").expect("youtube provider");
-        assert!(!yt.capabilities().download);
-        assert!(!yt.capabilities().offline_cache_allowed);
-        assert!(yt.capabilities().external_playback_only);
+        for free_id in [
+            "local",
+            "audius",
+            "internet_archive",
+            "radio_browser",
+            "direct_url",
+        ] {
+            let p = registry.get(free_id).expect("free provider present");
+            assert!(!p.capabilities().requires_auth);
+            assert!(!p.is_plugin());
+        }
 
-        let sp = registry.get("spotify").expect("spotify provider");
-        assert!(!sp.capabilities().download);
-        assert!(!sp.capabilities().offline_cache_allowed);
+        for api_id in ["youtube", "spotify", "jamendo", "freesound"] {
+            assert!(
+                registry.get(api_id).is_none(),
+                "'{api_id}' should be an external plugin, not built-in"
+            );
+        }
 
         let rb = registry.get("radio_browser").expect("radio browser");
         assert!(!rb.capabilities().download);
         assert!(!rb.capabilities().offline_cache_allowed);
         assert!(rb.implemented_for_streaming());
+    }
 
-        let audius = registry.get("audius").expect("audius provider");
-        assert!(audius.implemented_for_streaming());
-        assert!(registry.get("freesound").is_some());
+    #[test]
+    fn installs_reloads_and_uninstalls_external_plugins() {
+        let dir = tempdir().unwrap();
+        let db = Database::open_in_memory().unwrap();
+        let registry = ProviderRegistry::with_plugins_dir(dir.path().to_path_buf()).unwrap();
+        assert!(registry.get("youtube").is_none());
+
+        let yt_json = include_str!("../../../plugins/youtube.auraliq-plugin.json");
+        let installed = registry.install_plugin_from_json(yt_json).unwrap();
+        assert_eq!(installed.id, "youtube");
+
+        let list = registry.list_providers(&db);
+        let yt = list.iter().find(|p| p.id == "youtube").expect("yt plugin");
+        assert!(yt.is_plugin);
+        assert!(!yt.capabilities.download);
+        assert!(!yt.capabilities.offline_cache_allowed);
+        assert!(yt.capabilities.external_playback_only);
+
+        assert!(registry.uninstall_plugin("audius").is_err());
+        registry.uninstall_plugin("youtube").unwrap();
+        assert!(registry.get("youtube").is_none());
     }
 }

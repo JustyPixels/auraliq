@@ -30,6 +30,9 @@ export interface ProviderInfo {
   auth_help: string | null;
   capabilities: ProviderCapabilities;
   auth_fields: ProviderAuthField[];
+  is_plugin: boolean;
+  plugin_version: string | null;
+  plugin_author: string | null;
 }
 
 export interface OnlineTrack {

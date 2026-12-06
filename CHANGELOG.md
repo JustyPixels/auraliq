@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Auraliq Provider Plugin SDK (`v1`) (`src-tauri/src/providers/plugin.rs`, `plugins/`)**:
+  - Added a Spotube-v5-inspired declarative JSON plugin architecture (`schema_version: 1`, HTTPS + SSRF-validated endpoints, capability enforcement, isolated Windows Credential Manager secrets, and 256 KB manifest limit).
+  - Moved all API-key / restricted platforms out of Auraliq Base into standalone `.auraliq-plugin.json` manifests under `plugins/`: `jamendo`, `freesound`, `youtube`, and `spotify` (OAuth2 Client Credentials).
+  - Added **Provider Plugin SDK** management in **Settings → Providers** (install from `.json` file, install from HTTPS URL, reload, and uninstall) and dynamic plugin source chips in **Search**.
+  - Auraliq Base now ships exclusively with free, zero-account providers (`Local Library`, `Audius`, `Internet Archive`, `Radio Browser`, and `Direct Audio URLs & RSS`).
+
 ### Fixed
 
 - **Audius API JSON Parsing (`src-tauri/src/providers/audius.rs`)**: Updated `artwork` deserialization from `HashMap<String, String>` to `HashMap<String, serde_json::Value>` so the live Audius API's `"mirrors": [...]` array no longer breaks Discover/Search, and added support for direct signed `stream.url` values (plus defensive `serde_json::Value` handling for Freesound `previews`).

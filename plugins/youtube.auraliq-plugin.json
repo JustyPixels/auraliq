@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "youtube",
+  "name": "YouTube",
+  "version": "1.0.0",
+  "author": "Auraliq Community Plugins",
+  "homepage": "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+  "tier": "Plugin — Optional Restricted",
+  "status_label": "Plugin (BYOK External)",
+  "description": "YouTube Data API v3 search with compliant external YouTube watch handoff.",
+  "restriction_note": "YouTube ToS strictly prohibits audio ripping, hidden/audio-only play, downloading, and offline caching.",
+  "auth_help": "Create a YouTube Data API v3 key in Google Cloud Console.",
+  "default_enabled": true,
+  "capabilities": {
+    "search": true,
+    "metadata": true,
+    "stream_playback": false,
+    "external_playback_only": true,
+    "playback_control": true,
+    "playlists": false,
+    "download": false,
+    "offline_cache_allowed": false,
+    "lyrics": false,
+    "requires_auth": true
+  },
+  "auth_fields": [
+    {
+      "key": "api_key",
+      "label": "YouTube Data API v3 Key",
+      "is_secret": true
+    }
+  ],
+  "search": {
+    "url": "https://www.googleapis.com/youtube/v3/search",
+    "method": "GET",
+    "default_query": "synthwave",
+    "query_params": {
+      "part": "snippet",
+      "type": "video",
+      "videoCategoryId": "10",
+      "maxResults": "{{limit}}",
+      "q": "{{query}}",
+      "key": "{{api_key}}"
+    },
+    "items_path": "items",
+    "mapping": {
+      "external_id": "id.videoId",
+      "title": "snippet.title",
+      "artist": "snippet.channelTitle",
+      "artist_fallback": "YouTube",
+      "album_fallback": "YouTube Music",
+      "artwork_url": ["snippet.thumbnails.medium.url"],
+      "external_url_template": "https://www.youtube.com/watch?v={{external_id}}"
+    }
+  }
+}

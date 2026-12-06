@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "id": "spotify",
+  "name": "Spotify",
+  "version": "1.0.0",
+  "author": "Auraliq Community Plugins",
+  "homepage": "https://developer.spotify.com/dashboard",
+  "tier": "Plugin — Optional Restricted",
+  "status_label": "Plugin (Metadata)",
+  "description": "Spotify Web API track metadata lookup with external Spotify player handoff.",
+  "restriction_note": "2026 Spotify Dev Mode requires developer Premium, caps at 5 users, and prohibits downloads or stream extraction.",
+  "auth_help": "Create a Spotify Developer Client ID and Client Secret in developer.spotify.com/dashboard.",
+  "default_enabled": true,
+  "capabilities": {
+    "search": true,
+    "metadata": true,
+    "stream_playback": false,
+    "external_playback_only": true,
+    "playback_control": true,
+    "playlists": false,
+    "download": false,
+    "offline_cache_allowed": false,
+    "lyrics": false,
+    "requires_auth": true
+  },
+  "auth_fields": [
+    {
+      "key": "client_id",
+      "label": "Spotify Client ID",
+      "is_secret": true
+    },
+    {
+      "key": "client_secret",
+      "label": "Spotify Client Secret",
+      "is_secret": true
+    }
+  ],
+  "auth_token": {
+    "url": "https://accounts.spotify.com/api/token",
+    "method": "POST",
+    "basic_auth": {
+      "username_field": "client_id",
+      "password_field": "client_secret"
+    },
+    "form_body": {
+      "grant_type": "client_credentials"
+    },
+    "token_path": "access_token",
+    "expires_in_path": "expires_in"
+  },
+  "search": {
+    "url": "https://api.spotify.com/v1/search",
+    "method": "GET",
+    "default_query": "synthwave",
+    "max_limit": 10,
+    "headers": {
+      "Authorization": "Bearer {{access_token}}"
+    },
+    "query_params": {
+      "q": "{{query}}",
+      "type": "track",
+      "limit": "{{limit}}"
+    },
+    "items_path": "tracks.items",
+    "mapping": {
+      "external_id": "id",
+      "title": "name",
+      "artist": "artists[].name",
+      "artist_fallback": "Spotify Artist",
+      "album": "album.name",
+      "album_fallback": "Spotify",
+      "duration": "duration_ms",
+      "duration_unit": "ms",
+      "artwork_url": ["album.images.0.url"],
+      "external_url_path": "external_urls.spotify"
+    }
+  }
+}

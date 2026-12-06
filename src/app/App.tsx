@@ -9,12 +9,13 @@ import { useProvidersStore } from "../stores/useProvidersStore";
 import { useThemeStore } from "../stores/useThemeStore";
 
 export function App() {
+  const refreshAudioDevices = usePlayerStore((state) => state.refreshAudioDevices);
+  const refreshProviders = useProvidersStore((state) => state.refreshProviders);
+  const refreshPluginsDir = useProvidersStore((state) => state.refreshPluginsDir);
   const initTheme = useThemeStore((state) => state.initTheme);
   const applyLayoutToDocument = useLayoutStore((state) => state.applyLayoutToDocument);
   const refreshLibrary = useLibraryStore((state) => state.refreshLibrary);
   const hydratePlayer = usePlayerStore((state) => state.hydrate);
-  const refreshAudioDevices = usePlayerStore((state) => state.refreshAudioDevices);
-  const refreshProviders = useProvidersStore((state) => state.refreshProviders);
 
   useEffect(() => {
     initTheme();
@@ -26,6 +27,7 @@ export function App() {
 
     void refreshAudioDevices();
     void refreshProviders();
+    void refreshPluginsDir();
     void refreshLibrary().then(() => {
       const tracks = useLibraryStore.getState().tracks;
       return hydratePlayer(tracks);
@@ -71,6 +73,7 @@ export function App() {
     initTheme,
     refreshAudioDevices,
     refreshLibrary,
+    refreshPluginsDir,
     refreshProviders,
   ]);
 

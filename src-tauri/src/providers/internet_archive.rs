@@ -94,25 +94,25 @@ pub fn pick_archive_audio_file(files: &[ArchiveFileEntry]) -> Option<String> {
 
 #[async_trait]
 impl MusicProvider for InternetArchiveProvider {
-    fn id(&self) -> &'static str {
+    fn id(&self) -> &str {
         "internet_archive"
     }
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         "Internet Archive"
     }
-    fn tier(&self) -> &'static str {
+    fn tier(&self) -> &str {
         "Tier 2 — MVP Online"
     }
-    fn status_label(&self) -> &'static str {
+    fn status_label(&self) -> &str {
         "Live (Open Archive)"
     }
-    fn description(&self) -> &'static str {
+    fn description(&self) -> &str {
         "Open archival audio catalog with free streaming and permitted MP3/FLAC/OGG downloads."
     }
-    fn restriction_note(&self) -> &'static str {
+    fn restriction_note(&self) -> &str {
         "Respects item licenses and polite API rate limits."
     }
-    fn auth_help(&self) -> Option<&'static str> {
+    fn auth_help(&self) -> Option<&str> {
         None
     }
     fn default_enabled(&self) -> bool {

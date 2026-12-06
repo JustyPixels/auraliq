@@ -45,12 +45,16 @@ pub fn run() {
             let artwork_dir = data_dir.join("artwork");
             let downloads_dir = data_dir.join("downloads");
             let cache_dir = data_dir.join("playback_cache");
+            let plugins_dir = data_dir.join("plugins");
             std::fs::create_dir_all(&artwork_dir)?;
             let db_path = data_dir.join("auraliq.db");
             let db = Arc::new(Mutex::new(
                 Database::open(&db_path).map_err(|e| std::io::Error::other(e.to_string()))?,
             ));
-            let providers = Arc::new(ProviderRegistry::new());
+            let providers = Arc::new(
+                ProviderRegistry::with_plugins_dir(plugins_dir)
+                    .map_err(|e| std::io::Error::other(e.to_string()))?,
+            );
             let downloads = DownloadManager::new(
                 Arc::clone(&db),
                 Arc::clone(&providers),
@@ -134,6 +138,11 @@ pub fn run() {
             commands::providers::set_provider_enabled,
             commands::providers::save_provider_credential,
             commands::providers::clear_provider_credential,
+            commands::providers::get_plugins_dir,
+            commands::providers::install_plugin_from_file,
+            commands::providers::install_plugin_from_url,
+            commands::providers::uninstall_plugin,
+            commands::providers::reload_plugins,
             commands::providers::search_provider,
             commands::providers::play_online_track,
             commands::providers::resolve_and_play_online_track,

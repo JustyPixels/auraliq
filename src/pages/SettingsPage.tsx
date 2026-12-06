@@ -42,6 +42,7 @@ export function SettingsPage({ appInfo, runtimeStatus }: SettingsPageProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("appearance");
   const [capturingId, setCapturingId] = useState<ShortcutActionId | null>(null);
   const [secretInputs, setSecretInputs] = useState<Record<string, string>>({});
+  const [pluginUrlInput, setPluginUrlInput] = useState("");
 
   const {
     defaultLandingPage,
@@ -73,10 +74,16 @@ export function SettingsPage({ appInfo, runtimeStatus }: SettingsPageProps) {
   } = usePlayerStore();
   const {
     providers,
+    pluginsDir,
     error: providerError,
+    pluginNotice,
     toggleProviderEnabled,
     saveCredential,
     clearCredential,
+    installPluginFromDialog,
+    installPluginFromUrl,
+    uninstallPlugin,
+    reloadPlugins,
   } = useProvidersStore();
   const inTauri = isTauriRuntime();
 
@@ -365,133 +372,224 @@ export function SettingsPage({ appInfo, runtimeStatus }: SettingsPageProps) {
       )}
 
       {activeTab === "providers" && (
-        <Panel title="Music Source Capabilities & Credentials" ledActive={inTauri}>
-          {providerError && (
-            <p role="alert" style={{ color: "var(--aq-warn)", marginTop: 0 }}>
-              {providerError}
-            </p>
-          )}
-          <div className="aq-provider-grid">
-            {providers.map((provider) => (
-              <article key={provider.id} className="aq-provider-card">
-                <div className="aq-row-wrap" style={{ justifyContent: "space-between" }}>
-                  <div className="aq-row-wrap">
-                    <span
-                      className={`aq-led ${provider.enabled ? "aq-led--on" : ""}`}
-                      aria-hidden="true"
-                    />
-                    <strong>{provider.name}</strong>
-                  </div>
-                  <div className="aq-row-wrap">
-                    <Badge tone="accent">{provider.status_label}</Badge>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      active={provider.enabled}
-                      disabled={!inTauri || provider.id === "local"}
-                      title={
-                        !inTauri
-                          ? "Requires desktop Tauri runtime"
-                          : provider.id === "local"
-                            ? "Local Library is always enabled"
-                            : undefined
-                      }
-                      onClick={() => void toggleProviderEnabled(provider.id, !provider.enabled)}
-                    >
-                      {provider.enabled ? "Enabled" : "Disabled"}
-                    </Button>
-                  </div>
+        <>
+          <Panel
+            title="Provider Plugin SDK"
+            ledActive={inTauri}
+            badge={<Badge tone="accent">v1</Badge>}
+            headerActions={
+              <div className="aq-row-wrap">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={!inTauri}
+                  onClick={() => void installPluginFromDialog()}
+                >
+                  Install Plugin (.json)
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!inTauri}
+                  onClick={() => void reloadPlugins()}
+                >
+                  <RefreshCw size={14} />
+                  Reload Plugins
+                </Button>
+              </div>
+            }
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+              <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--aq-muted)" }}>
+                Auraliq Base includes only free, zero-account providers (Local, Audius, Internet
+                Archive, Radio Browser, Direct URLs). Install standalone{" "}
+                <code>.auraliq-plugin.json</code> manifests for API-key platforms (Jamendo,
+                Freesound, YouTube, Spotify, or custom sources).
+              </p>
+              <form
+                className="aq-row-wrap"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void installPluginFromUrl(pluginUrlInput).then(() => setPluginUrlInput(""));
+                }}
+              >
+                <input
+                  type="url"
+                  className="aq-input"
+                  style={{ flex: 1, minWidth: "220px" }}
+                  placeholder="https://example.com/my-provider.auraliq-plugin.json"
+                  aria-label="Plugin manifest HTTPS URL"
+                  disabled={!inTauri}
+                  value={pluginUrlInput}
+                  onChange={(e) => setPluginUrlInput(e.target.value)}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  disabled={!inTauri || !pluginUrlInput.trim()}
+                >
+                  Install URL
+                </Button>
+              </form>
+              {pluginsDir && (
+                <div style={{ fontSize: "0.76rem", color: "var(--aq-muted)" }}>
+                  Plugins folder: <code>{pluginsDir}</code>
                 </div>
-                <span style={{ fontSize: "0.78rem", color: "var(--aq-muted)" }}>
-                  {provider.tier}
-                </span>
-                <p style={{ margin: 0, fontSize: "0.86rem", lineHeight: 1.45 }}>
-                  {provider.description}
+              )}
+              {pluginNotice && (
+                <p role="status" style={{ color: "var(--aq-accent)", margin: 0 }}>
+                  {pluginNotice}
                 </p>
-                <div className="aq-row-wrap">
-                  <Badge>Search: {provider.capabilities.search ? "Yes" : "No"}</Badge>
-                  <Badge>
-                    Stream:{" "}
-                    {provider.capabilities.stream_playback
-                      ? "In-App"
-                      : provider.capabilities.external_playback_only
-                        ? "External/Embed"
-                        : "No"}
-                  </Badge>
-                  <Badge>DL: {provider.capabilities.download ? "Permitted" : "No"}</Badge>
-                  <Badge>
-                    Cache: {provider.capabilities.offline_cache_allowed ? "Allowed" : "No"}
-                  </Badge>
-                </div>
-                {provider.auth_fields.length > 0 && (
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.45rem",
-                      marginTop: "0.25rem",
-                    }}
-                  >
-                    {provider.auth_help && (
-                      <span style={{ fontSize: "0.76rem", color: "var(--aq-secondary-accent)" }}>
-                        {provider.auth_help}
-                      </span>
-                    )}
-                    {provider.auth_fields.map((field) => {
-                      const keyId = `${provider.id}:${field.key}`;
-                      return (
-                        <div key={keyId} className="aq-row-wrap">
-                          <input
-                            type={field.is_secret ? "password" : "text"}
-                            className="aq-input"
-                            style={{ flex: 1, minWidth: "140px" }}
-                            placeholder={
-                              provider.auth_configured
-                                ? "Stored in Windows Credential Manager"
-                                : field.label
-                            }
-                            aria-label={field.label}
-                            disabled={!inTauri}
-                            value={secretInputs[keyId] ?? ""}
-                            onChange={(e) =>
-                              setSecretInputs((prev) => ({ ...prev, [keyId]: e.target.value }))
-                            }
-                          />
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={!inTauri || !(secretInputs[keyId] ?? "").trim()}
-                            onClick={() => {
-                              const val = secretInputs[keyId] ?? "";
-                              void saveCredential(provider.id, field.key, val).then(() => {
-                                setSecretInputs((prev) => ({ ...prev, [keyId]: "" }));
-                              });
-                            }}
-                          >
-                            Save
-                          </Button>
-                          {provider.auth_configured && (
+              )}
+            </div>
+          </Panel>
+
+          <Panel title="Music Source Capabilities & Credentials" ledActive={inTauri}>
+            {providerError && (
+              <p role="alert" style={{ color: "var(--aq-warn)", marginTop: 0 }}>
+                {providerError}
+              </p>
+            )}
+            <div className="aq-provider-grid">
+              {providers.map((provider) => (
+                <article key={provider.id} className="aq-provider-card">
+                  <div className="aq-row-wrap" style={{ justifyContent: "space-between" }}>
+                    <div className="aq-row-wrap">
+                      <span
+                        className={`aq-led ${provider.enabled ? "aq-led--on" : ""}`}
+                        aria-hidden="true"
+                      />
+                      <strong>{provider.name}</strong>
+                      {provider.is_plugin ? (
+                        <Badge tone="accent">Plugin v{provider.plugin_version ?? "1.0.0"}</Badge>
+                      ) : (
+                        <Badge>Built-in Free</Badge>
+                      )}
+                    </div>
+                    <div className="aq-row-wrap">
+                      <Badge tone="accent">{provider.status_label}</Badge>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        active={provider.enabled}
+                        disabled={!inTauri || provider.id === "local"}
+                        title={
+                          !inTauri
+                            ? "Requires desktop Tauri runtime"
+                            : provider.id === "local"
+                              ? "Local Library is always enabled"
+                              : undefined
+                        }
+                        onClick={() => void toggleProviderEnabled(provider.id, !provider.enabled)}
+                      >
+                        {provider.enabled ? "Enabled" : "Disabled"}
+                      </Button>
+                      {provider.is_plugin && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={!inTauri}
+                          aria-label={`Uninstall ${provider.name}`}
+                          onClick={() => void uninstallPlugin(provider.id)}
+                        >
+                          Uninstall
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  <span style={{ fontSize: "0.78rem", color: "var(--aq-muted)" }}>
+                    {provider.tier}
+                    {provider.plugin_author ? ` • by ${provider.plugin_author}` : ""}
+                  </span>
+                  <p style={{ margin: 0, fontSize: "0.86rem", lineHeight: 1.45 }}>
+                    {provider.description}
+                  </p>
+                  <div className="aq-row-wrap">
+                    <Badge>Search: {provider.capabilities.search ? "Yes" : "No"}</Badge>
+                    <Badge>
+                      Stream:{" "}
+                      {provider.capabilities.stream_playback
+                        ? "In-App"
+                        : provider.capabilities.external_playback_only
+                          ? "External/Embed"
+                          : "No"}
+                    </Badge>
+                    <Badge>DL: {provider.capabilities.download ? "Permitted" : "No"}</Badge>
+                    <Badge>
+                      Cache: {provider.capabilities.offline_cache_allowed ? "Allowed" : "No"}
+                    </Badge>
+                  </div>
+                  {provider.auth_fields.length > 0 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "0.45rem",
+                        marginTop: "0.25rem",
+                      }}
+                    >
+                      {provider.auth_help && (
+                        <span style={{ fontSize: "0.76rem", color: "var(--aq-secondary-accent)" }}>
+                          {provider.auth_help}
+                        </span>
+                      )}
+                      {provider.auth_fields.map((field) => {
+                        const keyId = `${provider.id}:${field.key}`;
+                        return (
+                          <div key={keyId} className="aq-row-wrap">
+                            <input
+                              type={field.is_secret ? "password" : "text"}
+                              className="aq-input"
+                              style={{ flex: 1, minWidth: "140px" }}
+                              placeholder={
+                                provider.auth_configured
+                                  ? "Stored in Windows Credential Manager"
+                                  : field.label
+                              }
+                              aria-label={field.label}
+                              disabled={!inTauri}
+                              value={secretInputs[keyId] ?? ""}
+                              onChange={(e) =>
+                                setSecretInputs((prev) => ({ ...prev, [keyId]: e.target.value }))
+                              }
+                            />
                             <Button
                               size="sm"
-                              variant="ghost"
-                              disabled={!inTauri}
-                              onClick={() => void clearCredential(provider.id, field.key)}
+                              variant="secondary"
+                              disabled={!inTauri || !(secretInputs[keyId] ?? "").trim()}
+                              onClick={() => {
+                                const val = secretInputs[keyId] ?? "";
+                                void saveCredential(provider.id, field.key, val).then(() => {
+                                  setSecretInputs((prev) => ({ ...prev, [keyId]: "" }));
+                                });
+                              }}
                             >
-                              Clear
+                              Save
                             </Button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-                <p style={{ margin: 0, fontSize: "0.76rem", color: "var(--aq-muted)" }}>
-                  {provider.restriction_note}
-                </p>
-              </article>
-            ))}
-          </div>
-        </Panel>
+                            {provider.auth_configured && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={!inTauri}
+                                onClick={() => void clearCredential(provider.id, field.key)}
+                              >
+                                Clear
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <p style={{ margin: 0, fontSize: "0.76rem", color: "var(--aq-muted)" }}>
+                    {provider.restriction_note}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </Panel>
+        </>
       )}
 
       {activeTab === "shortcuts" && (

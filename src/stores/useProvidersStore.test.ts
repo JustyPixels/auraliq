@@ -16,15 +16,17 @@ describe("useProvidersStore", () => {
     useProvidersStore.setState({ providers: [...DEFAULT_PROVIDERS], error: null });
   });
 
-  it("enforces strict ToS capability invariants for YouTube, Spotify, and Radio Browser", () => {
-    const yt = useProvidersStore.getState().getProvider("youtube");
-    expect(yt?.capabilities.download).toBe(false);
-    expect(yt?.capabilities.offline_cache_allowed).toBe(false);
-    expect(yt?.capabilities.external_playback_only).toBe(true);
+  it("includes only free zero-account providers in Auraliq Base", () => {
+    const ids = useProvidersStore
+      .getState()
+      .providers.map((p) => p.id)
+      .sort();
+    expect(ids).toEqual(["audius", "direct_url", "internet_archive", "local", "radio_browser"]);
 
-    const sp = useProvidersStore.getState().getProvider("spotify");
-    expect(sp?.capabilities.download).toBe(false);
-    expect(sp?.capabilities.offline_cache_allowed).toBe(false);
+    for (const p of useProvidersStore.getState().providers) {
+      expect(p.capabilities.requires_auth).toBe(false);
+      expect(p.is_plugin).toBe(false);
+    }
 
     const rb = useProvidersStore.getState().getProvider("radio_browser");
     expect(rb?.capabilities.download).toBe(false);
@@ -32,9 +34,6 @@ describe("useProvidersStore", () => {
 
     const audius = useProvidersStore.getState().getProvider("audius");
     expect(audius?.implemented_for_streaming).toBe(true);
-
-    const freesound = useProvidersStore.getState().getProvider("freesound");
-    expect(freesound?.auth_fields[0]?.key).toBe("api_key");
   });
 
   it("toggles provider enabled state cleanly", async () => {
